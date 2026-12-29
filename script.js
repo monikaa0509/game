@@ -2,6 +2,8 @@
   const canvas = document.getElementById("game");
   const context = canvas.getContext("2d");
   const scoreElement = document.getElementById("score");
+  const scoreHud = document.querySelector(".score-hud");
+  const comboCounter = document.getElementById("combo-counter");
   const timerElement = document.getElementById("timer");
   const levelElement = document.getElementById("level");
   const rigSpeedElement = document.getElementById("rig-speed");
@@ -64,6 +66,7 @@
   const alignmentMaxRpm = 3600;
   const cleanPassBonus = 100;
   const cleanPassDistance = 52;
+  const maxComboMultiplier = 5;
   const redlineGracePeriod = 0.65;
   const channelInset = width * 0.285;
   const keys = new Set();
@@ -95,7 +98,8 @@
   let elapsed = 0;
   let timeRemaining = roundDuration;
   let displayedTime = null;
-  let cleanPasses = 0;
+  let cleanPassPoints = 0;
+  let comboCount = 0;
   let cleanPassToastRemaining = 0;
   let spawnTimer = 0;
   let lastTime = null;
@@ -511,10 +515,15 @@
   }
 
   function awardCleanPass() {
-    cleanPasses++;
-    score = Math.floor(elapsed * 10) + cleanPasses * cleanPassBonus;
+    comboCount++;
+    const multiplier = Math.min(comboCount, maxComboMultiplier);
+    const points = cleanPassBonus * multiplier;
+    cleanPassPoints += points;
+    score = Math.floor(elapsed * 10) + cleanPassPoints;
     scoreElement.textContent = String(score).padStart(4, "0");
-    cleanPassToast.textContent = `CLEAN PASS +${cleanPassBonus}`;
+    comboCounter.textContent = `COMBO ×${multiplier}`;
+    scoreHud.classList.add("has-combo");
+    cleanPassToast.textContent = `CLEAN PASS +${points} · COMBO ×${multiplier}`;
     cleanPassToast.hidden = false;
     cleanPassToast.classList.remove("is-visible");
     void cleanPassToast.offsetWidth;
@@ -531,7 +540,7 @@
 
     elapsed = Math.min(roundDuration, elapsed + delta);
     timeRemaining = Math.max(0, roundDuration - elapsed);
-    score = Math.floor(elapsed * 10) + cleanPasses * cleanPassBonus;
+    score = Math.floor(elapsed * 10) + cleanPassPoints;
     scoreElement.textContent = String(score).padStart(4, "0");
     renderCountdown();
     levelElement.textContent = String(Math.min(3, Math.floor(elapsed / 20) + 1)).padStart(2, "0");
@@ -558,6 +567,11 @@
       && flywheelStatus.alignmentError <= 0.12
       && flywheels.every(flywheel => flywheel.rpm >= flywheel.safeMinRpm && flywheel.rpm <= flywheel.safeMaxRpm);
     renderFlywheelSafety(overspeedFlywheel, flywheelStatus.alignmentError, tachometerAligned);
+    if (!tachometerAligned && comboCount > 0) {
+      comboCount = 0;
+      comboCounter.textContent = "COMBO ×0";
+      scoreHud.classList.remove("has-combo");
+    }
     if (overspeedFlywheel && redlineDuration >= redlineGracePeriod) {
       addExplosion(rig.x, rig.y);
       endGame(overspeedFlywheel);
@@ -647,7 +661,8 @@
     elapsed = 0;
     timeRemaining = roundDuration;
     displayedTime = null;
-    cleanPasses = 0;
+    cleanPassPoints = 0;
+    comboCount = 0;
     cleanPassToastRemaining = 0;
     spawnTimer = 0;
     asteroids = [];
@@ -666,6 +681,8 @@
     renderFlywheelSafety(flywheelStatus.overspeedFlywheel, flywheelStatus.alignmentError, false);
     pointerTargetX = null;
     scoreElement.textContent = "0000";
+    comboCounter.textContent = "COMBO ×0";
+    scoreHud.classList.remove("has-combo");
     cleanPassToast.hidden = true;
     cleanPassToast.classList.remove("is-visible");
     renderTachometer();
