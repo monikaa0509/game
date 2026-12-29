@@ -89,7 +89,7 @@
   let score = 0;
   let elapsed = 0;
   let spawnTimer = 0;
-  let lastTime = 0;
+  let lastTime = null;
   let pointerTargetX = null;
   let dialDragging = false;
   let redlineDuration = 0;
@@ -154,7 +154,20 @@
     context.restore();
   }
 
-  function drawBackground(delta) {
+  function updateEnvironment(delta) {
+    for (const flake of snowflakes) {
+      flake.y += flake.drift * delta;
+      flake.x += Math.sin(flake.phase + flake.y * 0.018) * flake.sway * delta;
+      if (flake.y > height) {
+        flake.y = -flake.size;
+        flake.x = Math.random() * width;
+      }
+      if (flake.x < 0) flake.x = width;
+      if (flake.x > width) flake.x = 0;
+    }
+  }
+
+  function drawBackground() {
     const sky = context.createLinearGradient(0, 0, 0, height);
     sky.addColorStop(0, "#111b2b");
     sky.addColorStop(0.52, "#14283a");
@@ -258,16 +271,6 @@
     drawIceberg(width - 176, 487, 0.7, "#3d6078");
 
     for (const flake of snowflakes) {
-      if (active) {
-        flake.y += flake.drift * delta;
-        flake.x += Math.sin(flake.phase + flake.y * 0.018) * flake.sway * delta;
-      }
-      if (flake.y > height) {
-        flake.y = -flake.size;
-        flake.x = Math.random() * width;
-      }
-      if (flake.x < 0) flake.x = width;
-      if (flake.x > width) flake.x = 0;
       context.globalAlpha = flake.alpha;
       context.fillStyle = "#dff4ff";
       context.beginPath();
@@ -563,8 +566,8 @@
     particles = particles.filter(particle => particle.life > 0);
   }
 
-  function draw(delta) {
-    drawBackground(active ? delta : 0);
+  function draw() {
+    drawBackground();
     for (const asteroid of asteroids) drawAsteroid(asteroid);
 
     if (active) drawRig();
@@ -580,10 +583,12 @@
   }
 
   function frame(time) {
-    const delta = lastTime ? Math.min((time - lastTime) / 1000, 0.04) : 0;
-    lastTime = time;
+    const frameTime = Number.isFinite(time) ? time : (lastTime === null ? 0 : lastTime);
+    const delta = lastTime === null ? 0 : clamp((frameTime - lastTime) / 1000, 0, 0.04);
+    lastTime = frameTime;
+    updateEnvironment(delta);
     update(delta);
-    draw(delta);
+    draw();
     requestAnimationFrame(frame);
   }
 
@@ -707,7 +712,7 @@
     pointerTargetX = null;
   });
 
-  draw(0);
+  draw();
   renderTachometer();
   const initialFlywheelStatus = updateFlywheels(0);
   renderFlywheelSafety(initialFlywheelStatus.overspeedFlywheel, initialFlywheelStatus.alignmentError);
