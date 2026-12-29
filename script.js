@@ -62,6 +62,7 @@
   const redlineGracePeriod = 0.65;
   const channelInset = width * 0.285;
   const keys = new Set();
+  const controlKeys = new Set(["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s"]);
   const snowflakes = Array.from({ length: 115 }, () => ({
     x: Math.random() * width,
     y: Math.random() * height,
@@ -92,6 +93,15 @@
   let pointerTargetX = null;
   let dialDragging = false;
   let redlineDuration = 0;
+
+  function clamp(value, min, max) {
+    return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : min;
+  }
+
+  function setTargetShaftRpm(value) {
+    if (!Number.isFinite(value)) return;
+    rig.targetShaftRpm = clamp(value, 0, maxShaftRpm);
+  }
 
   function drawMountain(points, color, highlight) {
     context.beginPath();
@@ -278,10 +288,12 @@
   }
 
   function updateFlywheels(delta) {
+    let alignmentError = 0;
     for (const flywheel of flywheels) {
       const targetRpm = rig.shaftRpm * flywheel.ratio;
       flywheel.rpm += (targetRpm - flywheel.rpm) * Math.min(1, delta * flywheel.response);
-      flywheel.rpm = Math.max(0, flywheel.rpm);
+      flywheel.rpm = clamp(flywheel.rpm, 0, flywheel.redline * 1.15);
+      alignmentError = Math.max(alignmentError, Math.abs(targetRpm - flywheel.rpm) / Math.max(targetRpm, flywheel.safeMinRpm));
       flywheel.phase = (flywheel.phase + flywheel.direction * flywheel.rpm / flywheel.redline * 300 * delta + 360) % 360;
 
       const rpm = Math.round(flywheel.rpm);
@@ -293,21 +305,25 @@
       flywheel.meter.classList.toggle("is-warning", rpm < flywheel.safeMinRpm || rpm > flywheel.safeMaxRpm);
       flywheel.meter.classList.toggle("is-redline", rpm > flywheel.redline);
     }
-    return flywheels.find(flywheel => flywheel.rpm > flywheel.redline) || null;
+    return {
+      overspeedFlywheel: flywheels.find(flywheel => flywheel.rpm > flywheel.redline) || null,
+      alignmentError
+    };
   }
 
-  function renderFlywheelSafety(overspeedFlywheel) {
+  function renderFlywheelSafety(overspeedFlywheel, alignmentError = 0) {
     const warningFlywheel = overspeedFlywheel || flywheels.find(flywheel =>
       flywheel.rpm < flywheel.safeMinRpm || flywheel.rpm > flywheel.safeMaxRpm
     );
 
     flywheelPanel.classList.toggle("is-redline", Boolean(overspeedFlywheel));
     flywheelPanel.classList.toggle("is-warning", Boolean(warningFlywheel) && !overspeedFlywheel);
+    flywheelPanel.classList.toggle("is-aligning", !warningFlywheel && alignmentError > 0.12);
     flywheelPanel.classList.toggle("has-alert", Boolean(warningFlywheel));
     flywheelAlert.hidden = !warningFlywheel;
 
     if (!warningFlywheel) {
-      flywheelState.textContent = "IN SYNC";
+      flywheelState.textContent = alignmentError > 0.12 ? "ALIGNING" : "IN SYNC";
       return;
     }
 
@@ -326,11 +342,12 @@
 
   function setShaftSpeedFromPointer(event) {
     const bounds = rigMeter.getBoundingClientRect();
+    if (!Number.isFinite(event.clientX) || !Number.isFinite(event.clientY) || bounds.width <= 0 || bounds.height <= 0) return;
     const centerX = bounds.left + bounds.width / 2;
     const pivotY = bounds.bottom - bounds.height * 0.15;
     const angle = Math.atan2(event.clientY - pivotY, event.clientX - centerX) * 180 / Math.PI;
     const fraction = (Math.max(-180, Math.min(0, angle)) + 180) / 180;
-    rig.targetShaftRpm = fraction * maxShaftRpm;
+    setTargetShaftRpm(fraction * maxShaftRpm);
   }
 
   function drawRig() {
@@ -471,7 +488,7 @@
   }
 
   function update(delta) {
-    if (!active) return;
+    if (!active || !Number.isFinite(delta) || delta < 0) return;
 
     elapsed = Math.min(roundDuration, elapsed + delta);
     score = Math.floor(elapsed * 10);
@@ -490,13 +507,14 @@
     const direction = Number(movingRight) - Number(movingLeft);
     const rpmDirection = Number(keys.has("arrowup") || keys.has("w")) - Number(keys.has("arrowdown") || keys.has("s"));
     if (rpmDirection !== 0) {
-      rig.targetShaftRpm = Math.max(0, Math.min(maxShaftRpm, rig.targetShaftRpm + rpmDirection * 4200 * delta));
+      setTargetShaftRpm(rig.targetShaftRpm + rpmDirection * 4200 * delta);
     }
-    rig.shaftRpm += (rig.targetShaftRpm - rig.shaftRpm) * Math.min(1, delta * 7);
+    rig.shaftRpm = clamp(rig.shaftRpm + (rig.targetShaftRpm - rig.shaftRpm) * Math.min(1, delta * 7), 0, maxShaftRpm);
     renderTachometer();
-    const overspeedFlywheel = updateFlywheels(delta);
+    const flywheelStatus = updateFlywheels(delta);
+    const overspeedFlywheel = flywheelStatus.overspeedFlywheel;
     redlineDuration = overspeedFlywheel ? redlineDuration + delta : 0;
-    renderFlywheelSafety(overspeedFlywheel);
+    renderFlywheelSafety(overspeedFlywheel, flywheelStatus.alignmentError);
     if (overspeedFlywheel && redlineDuration >= redlineGracePeriod) {
       addExplosion(rig.x, rig.y);
       endGame(overspeedFlywheel);
@@ -570,6 +588,7 @@
   }
 
   function startGame() {
+    keys.clear();
     score = 0;
     elapsed = 0;
     spawnTimer = 0;
@@ -585,8 +604,8 @@
       flywheel.phase = 0;
       flywheel.rotor.style.transform = "rotate(0deg)";
     }
-    updateFlywheels(0);
-    renderFlywheelSafety(null);
+    const flywheelStatus = updateFlywheels(0);
+    renderFlywheelSafety(flywheelStatus.overspeedFlywheel, flywheelStatus.alignmentError);
     pointerTargetX = null;
     scoreElement.textContent = "0000";
     renderTachometer();
@@ -622,13 +641,17 @@
 
   startButton.addEventListener("click", startGame);
   window.addEventListener("keydown", event => {
+    if (typeof event.key !== "string") return;
     const key = event.key.toLowerCase();
     if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(key)) event.preventDefault();
     if (key === " " && !active) startGame();
+    if (!active || !controlKeys.has(key)) return;
     if (["arrowleft", "arrowright", "a", "d"].includes(key)) pointerTargetX = null;
     keys.add(key);
   });
-  window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+  window.addEventListener("keyup", event => {
+    if (typeof event.key === "string") keys.delete(event.key.toLowerCase());
+  });
   window.addEventListener("blur", () => keys.clear());
 
   rigMeter.addEventListener("pointerdown", event => {
@@ -649,26 +672,44 @@
   rigMeter.addEventListener("pointercancel", () => {
     dialDragging = false;
   });
+  rigMeter.addEventListener("wheel", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!active || !Number.isFinite(event.deltaY)) return;
+    setTargetShaftRpm(rig.targetShaftRpm + (event.deltaY < 0 ? 250 : -250));
+  }, { passive: false });
   rigReadout.addEventListener("keydown", event => {
+    if (typeof event.key !== "string") return;
     const key = event.key.toLowerCase();
     const step = key === "arrowright" ? 250 : key === "arrowleft" ? -250 : 0;
     if (step === 0) return;
     event.preventDefault();
     event.stopPropagation();
-    rig.targetShaftRpm = Math.max(0, Math.min(maxShaftRpm, rig.targetShaftRpm + step));
+    setTargetShaftRpm(rig.targetShaftRpm + step);
   });
 
   canvas.addEventListener("pointermove", event => {
-    if (!active) return;
+    if (!active || !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return;
+    const readoutBounds = rigReadout.getBoundingClientRect();
+    const flywheelBounds = flywheelPanel.getBoundingClientRect();
+    const overReadout = event.clientX >= readoutBounds.left && event.clientX <= readoutBounds.right
+      && event.clientY >= readoutBounds.top && event.clientY <= readoutBounds.bottom;
+    const overFlywheels = event.clientX >= flywheelBounds.left && event.clientX <= flywheelBounds.right
+      && event.clientY >= flywheelBounds.top && event.clientY <= flywheelBounds.bottom;
+    if (overReadout || overFlywheels) return;
     const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0) return;
     const minX = channelInset + rig.radius + 4;
     const maxX = width - channelInset - rig.radius - 4;
-    pointerTargetX = Math.max(minX, Math.min(maxX, (event.clientX - rect.left) * width / rect.width));
+    pointerTargetX = clamp((event.clientX - rect.left) * width / rect.width, minX, maxX);
+  });
+  canvas.addEventListener("pointerleave", () => {
+    pointerTargetX = null;
   });
 
   draw(0);
   renderTachometer();
-  updateFlywheels(0);
-  renderFlywheelSafety(null);
+  const initialFlywheelStatus = updateFlywheels(0);
+  renderFlywheelSafety(initialFlywheelStatus.overspeedFlywheel, initialFlywheelStatus.alignmentError);
   requestAnimationFrame(frame);
 })();

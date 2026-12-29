@@ -360,6 +360,10 @@ h1 > span,
   color: #ffd18c;
 }
 
+.flywheel-panel.is-aligning .sync-state {
+  color: #83d8ed;
+}
+
 .flywheel-panel.is-redline {
   border-color: #ff6570;
   animation: flywheel-redline .38s ease-in-out infinite alternate;
@@ -512,6 +516,7 @@ canvas {
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
+  touch-action: none;
 }
 
 .game-overlay {
@@ -800,4 +805,5 @@ canvas {
   .control-separator {
     display: none;
   }
+
 }
