@@ -4,6 +4,10 @@
   const scoreElement = document.getElementById("score");
   const timerElement = document.getElementById("timer");
   const levelElement = document.getElementById("level");
+  const rigSpeedElement = document.getElementById("rig-speed");
+  const rigReadout = document.getElementById("rig-readout");
+  const meterFill = document.getElementById("meter-fill");
+  const rigNeedle = document.getElementById("rig-needle");
   const overlay = document.getElementById("overlay");
   const overlayEyebrow = document.getElementById("overlay-eyebrow");
   const overlayTitle = document.getElementById("overlay-title");
@@ -17,6 +21,7 @@
   const width = canvas.width;
   const height = canvas.height;
   const roundDuration = 60;
+  const channelInset = width * 0.285;
   const keys = new Set();
   const snowflakes = Array.from({ length: 115 }, () => ({
     x: Math.random() * width,
@@ -27,7 +32,16 @@
     sway: Math.random() * 16 + 5,
     phase: Math.random() * Math.PI * 2
   }));
-  const ship = { x: width / 2, y: height - 67, radius: 16, speed: 390 };
+  const rig = {
+    x: width / 2,
+    y: height - 67,
+    radius: 21,
+    velocityX: 0,
+    maxSpeed: 390,
+    acceleration: 1120,
+    friction: 7,
+    speed: 0
+  };
   let asteroids = [];
   let particles = [];
   let active = false;
@@ -35,6 +49,7 @@
   let elapsed = 0;
   let spawnTimer = 0;
   let lastTime = 0;
+  let pointerTargetX = null;
 
   function drawMountain(points, color, highlight) {
     context.beginPath();
@@ -210,31 +225,89 @@
     context.globalAlpha = 1;
   }
 
-  function drawShip() {
+  function drawRig() {
     context.save();
-    context.translate(ship.x, ship.y);
-
-    context.fillStyle = "rgba(201, 243, 106, .17)";
+    context.translate(rig.x, rig.y);
+    context.fillStyle = "rgba(5, 14, 24, .38)";
     context.beginPath();
-    context.ellipse(0, 18, 8, 14 + Math.random() * 5, 0, 0, Math.PI * 2);
+    context.ellipse(0, 19, 31, 10, 0, 0, Math.PI * 2);
     context.fill();
 
-    context.shadowColor = "#c9f36a";
-    context.shadowBlur = 17;
-    context.fillStyle = "#d9ff8a";
+    context.fillStyle = "#263c4b";
     context.beginPath();
-    context.moveTo(0, -19);
-    context.lineTo(14, 14);
-    context.lineTo(0, 9);
-    context.lineTo(-14, 14);
+    context.moveTo(-26, -13);
+    context.lineTo(-21, -19);
+    context.lineTo(-17, 15);
+    context.lineTo(-23, 19);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.moveTo(26, -13);
+    context.lineTo(21, -19);
+    context.lineTo(17, 15);
+    context.lineTo(23, 19);
     context.closePath();
     context.fill();
 
-    context.shadowBlur = 0;
-    context.fillStyle = "#182033";
+    context.strokeStyle = "#8ba6b3";
+    context.lineWidth = 2;
     context.beginPath();
-    context.ellipse(0, 1, 4, 7, 0, 0, Math.PI * 2);
+    context.moveTo(-29, 17);
+    context.quadraticCurveTo(0, 24, 29, 17);
+    context.stroke();
+
+    const chassis = context.createLinearGradient(-18, -22, 18, 19);
+    chassis.addColorStop(0, "#b8d2dc");
+    chassis.addColorStop(0.38, "#68889b");
+    chassis.addColorStop(1, "#30495a");
+    context.fillStyle = chassis;
+    context.strokeStyle = "rgba(219, 241, 248, .75)";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(0, -29);
+    context.lineTo(16, -12);
+    context.lineTo(20, 8);
+    context.lineTo(13, 17);
+    context.lineTo(-13, 17);
+    context.lineTo(-20, 8);
+    context.lineTo(-16, -12);
+    context.closePath();
     context.fill();
+    context.stroke();
+
+    context.fillStyle = "#142a39";
+    context.beginPath();
+    context.ellipse(0, -8, 9, 12, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "rgba(133, 210, 230, .63)";
+    context.beginPath();
+    context.ellipse(0, -9, 6, 8, 0, 0, Math.PI * 2);
+    context.fill();
+
+    context.strokeStyle = "#314b5d";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(-18, -1);
+    context.lineTo(-9, 4);
+    context.moveTo(18, -1);
+    context.lineTo(9, 4);
+    context.stroke();
+
+    context.shadowColor = "#c9f36a";
+    context.shadowBlur = 8;
+    context.fillStyle = "#c9f36a";
+    context.beginPath();
+    context.arc(-11, 12, 2, 0, Math.PI * 2);
+    context.arc(11, 12, 2, 0, Math.PI * 2);
+    context.fill();
+    context.shadowBlur = 0;
+
+    context.fillStyle = "#d9e8ec";
+    for (const x of [-15, 15]) {
+      context.beginPath();
+      context.arc(x, -10, 1.4, 0, Math.PI * 2);
+      context.fill();
+    }
     context.restore();
   }
 
@@ -262,7 +335,7 @@
     const radius = 13 + Math.random() * 17;
     const pointCount = 8;
     asteroids.push({
-      x: radius + Math.random() * (width - radius * 2),
+      x: channelInset + radius + Math.random() * (width - channelInset * 2 - radius * 2),
       y: -radius,
       radius,
       speed: 145 + Math.random() * 90 + elapsed * 2.3,
@@ -306,9 +379,23 @@
 
     const movingLeft = keys.has("arrowleft") || keys.has("a");
     const movingRight = keys.has("arrowright") || keys.has("d");
-    if (movingLeft) ship.x -= ship.speed * delta;
-    if (movingRight) ship.x += ship.speed * delta;
-    ship.x = Math.max(ship.radius + 3, Math.min(width - ship.radius - 3, ship.x));
+    const direction = Number(movingRight) - Number(movingLeft);
+    const minX = channelInset + rig.radius + 4;
+    const maxX = width - channelInset - rig.radius - 4;
+    if (pointerTargetX !== null) {
+      const targetDistance = pointerTargetX - rig.x;
+      rig.velocityX = Math.abs(targetDistance) < 2 ? 0 : Math.max(-rig.maxSpeed, Math.min(rig.maxSpeed, targetDistance * 6));
+    } else if (direction !== 0) {
+      rig.velocityX = Math.max(-rig.maxSpeed, Math.min(rig.maxSpeed, rig.velocityX + direction * rig.acceleration * delta));
+    } else {
+      rig.velocityX *= Math.exp(-rig.friction * delta);
+    }
+    rig.x = Math.max(minX, Math.min(maxX, rig.x + rig.velocityX * delta));
+    rig.speed = Math.round(Math.abs(rig.velocityX) / rig.maxSpeed * 90);
+    rigSpeedElement.textContent = String(rig.speed).padStart(2, "0");
+    rigReadout.setAttribute("aria-valuenow", String(rig.speed));
+    meterFill.style.strokeDasharray = `${rig.speed / 90 * 100} 100`;
+    rigNeedle.style.transform = `rotate(${-90 + rig.speed * 2}deg)`;
 
     spawnTimer += delta;
     const spawnEvery = Math.max(0.28, 0.8 - elapsed * 0.006);
@@ -321,10 +408,10 @@
       asteroid.x += asteroid.drift * delta;
       asteroid.y += asteroid.speed * delta;
       asteroid.rotation += asteroid.spin * delta;
-      const dx = asteroid.x - ship.x;
-      const dy = asteroid.y - ship.y;
-      if (Math.hypot(dx, dy) < asteroid.radius + ship.radius * 0.78) {
-        addExplosion(ship.x, ship.y);
+      const dx = asteroid.x - rig.x;
+      const dy = asteroid.y - rig.y;
+      if (Math.hypot(dx, dy) < asteroid.radius + rig.radius * 0.78) {
+        addExplosion(rig.x, rig.y);
         endGame();
         break;
       }
@@ -343,7 +430,7 @@
     drawBackground(active ? delta : 0);
     for (const asteroid of asteroids) drawAsteroid(asteroid);
 
-    if (active) drawShip();
+    if (active) drawRig();
 
     for (const particle of particles) {
       context.globalAlpha = Math.max(0, particle.life / particle.maxLife);
@@ -369,8 +456,15 @@
     spawnTimer = 0;
     asteroids = [];
     particles = [];
-    ship.x = width / 2;
+    rig.x = width / 2;
+    rig.velocityX = 0;
+    rig.speed = 0;
+    pointerTargetX = null;
     scoreElement.textContent = "0000";
+    rigSpeedElement.textContent = "00";
+    rigReadout.setAttribute("aria-valuenow", "0");
+    meterFill.style.strokeDasharray = "0 100";
+    rigNeedle.style.transform = "rotate(-90deg)";
     timerElement.textContent = "01:00";
     levelElement.textContent = "01";
     active = true;
@@ -400,6 +494,7 @@
     const key = event.key.toLowerCase();
     if (["arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
     if (key === " " && !active) startGame();
+    if (["arrowleft", "arrowright", "a", "d"].includes(key)) pointerTargetX = null;
     keys.add(key);
   });
   window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
@@ -408,8 +503,9 @@
   canvas.addEventListener("pointermove", event => {
     if (!active) return;
     const rect = canvas.getBoundingClientRect();
-    ship.x = (event.clientX - rect.left) * width / rect.width;
-    ship.x = Math.max(ship.radius + 3, Math.min(width - ship.radius - 3, ship.x));
+    const minX = channelInset + rig.radius + 4;
+    const maxX = width - channelInset - rig.radius - 4;
+    pointerTargetX = Math.max(minX, Math.min(maxX, (event.clientX - rect.left) * width / rect.width));
   });
 
   draw(0);

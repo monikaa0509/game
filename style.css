@@ -159,6 +159,122 @@ h1 > span,
   box-shadow: 0 22px 65px rgba(0, 0, 0, .28);
 }
 
+.rig-readout {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  left: 16px;
+  width: 132px;
+  height: 116px;
+  padding: 10px 12px 7px;
+  border: 1px solid rgba(168, 211, 226, .28);
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgba(10, 23, 36, .91), rgba(13, 30, 44, .78));
+  box-shadow: inset 0 0 22px rgba(74, 133, 159, .08), 0 8px 22px rgba(0, 0, 0, .18);
+  color: #e6f4f8;
+  pointer-events: none;
+  backdrop-filter: blur(7px);
+}
+
+.rig-readout-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rig-status,
+.rig-unit {
+  color: #a0b7c5;
+  font-family: "DM Mono", monospace;
+  font-size: 8px;
+  letter-spacing: .12em;
+}
+
+.rig-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rig-status-light {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(201, 243, 106, .8);
+}
+
+.rig-readout-top strong {
+  color: var(--accent);
+  font-family: "DM Mono", monospace;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: .04em;
+}
+
+.rig-meter {
+  position: relative;
+  width: 84px;
+  height: 48px;
+  margin: 3px auto 0;
+}
+
+.rig-meter svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.meter-track,
+.meter-fill {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 4;
+}
+
+.meter-track {
+  stroke: rgba(167, 193, 205, .2);
+}
+
+.meter-fill {
+  stroke: var(--accent);
+  stroke-dasharray: 0 100;
+  filter: drop-shadow(0 0 3px rgba(201, 243, 106, .52));
+}
+
+.rig-needle {
+  position: absolute;
+  bottom: 7px;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 30px;
+  border-radius: 2px;
+  background: #e8f5fb;
+  box-shadow: 0 0 6px rgba(206, 241, 252, .5);
+  transform: rotate(-90deg);
+  transform-origin: center bottom;
+}
+
+.rig-hub {
+  position: absolute;
+  bottom: 4px;
+  left: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border: 1px solid #d5f0f3;
+  border-radius: 50%;
+  background: #426174;
+}
+
+.rig-unit {
+  position: absolute;
+  right: 12px;
+  bottom: 7px;
+  color: #718b9b;
+  font-size: 7px;
+}
+
 canvas {
   display: block;
   width: 100%;
@@ -168,6 +284,7 @@ canvas {
 
 .game-overlay {
   position: absolute;
+  z-index: 2;
   inset: 0;
   display: grid;
   place-items: center;
@@ -345,5 +462,32 @@ canvas {
   .touch-help {
     display: inline;
     color: #69758b;
+  }
+
+  .rig-readout {
+    top: 9px;
+    left: 9px;
+    width: 112px;
+    height: 101px;
+    padding: 8px 9px 5px;
+  }
+
+  .rig-meter {
+    width: 72px;
+    height: 41px;
+  }
+
+  .rig-needle {
+    bottom: 6px;
+    height: 25px;
+  }
+
+  .rig-hub {
+    bottom: 3px;
+  }
+
+  .rig-unit {
+    right: 9px;
+    bottom: 5px;
   }
 }

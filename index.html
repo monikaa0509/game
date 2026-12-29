@@ -38,9 +38,24 @@
       </div>
 
       <div class="canvas-wrap">
-        <canvas id="game" width="960" height="540" aria-label="Move your ship and dodge falling asteroids">
+        <canvas id="game" width="960" height="540" aria-label="Move the fjord rig through the frozen channel and dodge falling ice">
           Your browser does not support HTML canvas.
         </canvas>
+        <div class="rig-readout" id="rig-readout" role="meter" aria-label="Rig speed" aria-valuemin="0" aria-valuemax="90" aria-valuenow="0">
+          <div class="rig-readout-top">
+            <span class="rig-status"><span class="rig-status-light"></span>RIG SPEED</span>
+            <strong id="rig-speed">00</strong>
+          </div>
+          <div class="rig-meter" aria-hidden="true">
+            <svg viewBox="0 0 100 58" focusable="false">
+              <path class="meter-track" d="M 9 50 A 41 41 0 0 1 91 50" pathLength="100"></path>
+              <path class="meter-fill" id="meter-fill" d="M 9 50 A 41 41 0 0 1 91 50" pathLength="100"></path>
+            </svg>
+            <span class="rig-needle" id="rig-needle"></span>
+            <span class="rig-hub"></span>
+          </div>
+          <span class="rig-unit">KM/H</span>
+        </div>
         <div class="game-overlay" id="overlay">
           <div class="overlay-content">
             <span class="overlay-icon" aria-hidden="true">✦</span>
@@ -59,7 +74,7 @@
     </section>
 
     <footer class="page-footer">
-      <span>ONE SHIP. INFINITE SPACE.</span>
+      <span>ONE RIG. FROZEN FRONTIER.</span>
       <span>BUILT FOR THE BRAVE <span class="footer-spark">✳</span></span>
     </footer>
   </main>
