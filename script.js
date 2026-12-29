@@ -5,6 +5,8 @@
   const scoreHud = document.querySelector(".score-hud");
   const comboCounter = document.getElementById("combo-counter");
   const timerElement = document.getElementById("timer");
+  const timerCard = document.querySelector(".timer-card");
+  const timerExtension = document.getElementById("timer-extension");
   const levelElement = document.getElementById("level");
   const rigSpeedElement = document.getElementById("rig-speed");
   const rigReadout = document.getElementById("rig-readout");
@@ -66,6 +68,7 @@
   const alignmentMaxRpm = 3600;
   const cleanPassBonus = 100;
   const cleanPassDistance = 52;
+  const cleanPassTimeExtension = 2;
   const maxComboMultiplier = 5;
   const redlineGracePeriod = 0.65;
   const channelInset = width * 0.285;
@@ -101,6 +104,7 @@
   let cleanPassPoints = 0;
   let comboCount = 0;
   let cleanPassToastRemaining = 0;
+  let timeExtensionRemaining = 0;
   let spawnTimer = 0;
   let lastTime = null;
   let pointerTargetX = null;
@@ -312,6 +316,19 @@
     timerElement.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   }
 
+  function showTimeExtension(seconds) {
+    timeRemaining += seconds;
+    renderCountdown();
+    timerExtension.textContent = `+${seconds}s`;
+    timerExtension.hidden = false;
+    timerExtension.classList.remove("is-visible");
+    timerCard.classList.remove("is-extended");
+    void timerExtension.offsetWidth;
+    timerExtension.classList.add("is-visible");
+    timerCard.classList.add("is-extended");
+    timeExtensionRemaining = 1.15;
+  }
+
   function updateFlywheels(delta) {
     let alignmentError = 0;
     for (const flywheel of flywheels) {
@@ -518,17 +535,19 @@
     comboCount++;
     const multiplier = Math.min(comboCount, maxComboMultiplier);
     const points = cleanPassBonus * multiplier;
+    const timeBonus = cleanPassTimeExtension * multiplier;
     cleanPassPoints += points;
     score = Math.floor(elapsed * 10) + cleanPassPoints;
     scoreElement.textContent = String(score).padStart(4, "0");
     comboCounter.textContent = `COMBO ×${multiplier}`;
     scoreHud.classList.add("has-combo");
-    cleanPassToast.textContent = `CLEAN PASS +${points} · COMBO ×${multiplier}`;
+    cleanPassToast.textContent = `CLEAN PASS +${points} · COMBO ×${multiplier} · +${timeBonus}s`;
     cleanPassToast.hidden = false;
     cleanPassToast.classList.remove("is-visible");
     void cleanPassToast.offsetWidth;
     cleanPassToast.classList.add("is-visible");
     cleanPassToastRemaining = 1.2;
+    showTimeExtension(timeBonus);
   }
 
   function update(delta) {
@@ -537,9 +556,17 @@
       cleanPassToastRemaining = Math.max(0, cleanPassToastRemaining - delta);
       if (cleanPassToastRemaining === 0) cleanPassToast.hidden = true;
     }
+    if (timeExtensionRemaining > 0) {
+      timeExtensionRemaining = Math.max(0, timeExtensionRemaining - delta);
+      if (timeExtensionRemaining === 0) {
+        timerExtension.hidden = true;
+        timerExtension.classList.remove("is-visible");
+        timerCard.classList.remove("is-extended");
+      }
+    }
 
-    elapsed = Math.min(roundDuration, elapsed + delta);
-    timeRemaining = Math.max(0, roundDuration - elapsed);
+    elapsed += delta;
+    timeRemaining = Math.max(0, timeRemaining - delta);
     score = Math.floor(elapsed * 10) + cleanPassPoints;
     scoreElement.textContent = String(score).padStart(4, "0");
     renderCountdown();
@@ -664,6 +691,7 @@
     cleanPassPoints = 0;
     comboCount = 0;
     cleanPassToastRemaining = 0;
+    timeExtensionRemaining = 0;
     spawnTimer = 0;
     asteroids = [];
     particles = [];
@@ -685,6 +713,9 @@
     scoreHud.classList.remove("has-combo");
     cleanPassToast.hidden = true;
     cleanPassToast.classList.remove("is-visible");
+    timerExtension.hidden = true;
+    timerExtension.classList.remove("is-visible");
+    timerCard.classList.remove("is-extended");
     renderTachometer();
     renderCountdown();
     levelElement.textContent = "01";

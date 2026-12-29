@@ -160,6 +160,43 @@ h1 > span,
   color: var(--accent);
 }
 
+.timer-reading {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.timer-extension {
+  color: #e7ffac;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.timer-extension[hidden] {
+  display: none;
+}
+
+.timer-extension.is-visible {
+  animation: time-extension-pop 1.15s ease-out both;
+}
+
+.timer-card.is-extended {
+  animation: timer-extension-glow .8s ease-out;
+}
+
+@keyframes time-extension-pop {
+  0% { opacity: 0; transform: translateY(5px) scale(.8); }
+  18%, 72% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-4px) scale(1); }
+}
+
+@keyframes timer-extension-glow {
+  0% { border-color: rgba(201, 243, 106, .9); box-shadow: 0 0 16px rgba(201, 243, 106, .24); }
+  100% { border-color: rgba(167, 182, 223, .13); box-shadow: none; }
+}
+
 .level-card strong small {
   color: #7d879e;
   font-size: 11px;
