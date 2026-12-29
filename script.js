@@ -88,6 +88,8 @@
   let active = false;
   let score = 0;
   let elapsed = 0;
+  let timeRemaining = roundDuration;
+  let displayedTime = null;
   let spawnTimer = 0;
   let lastTime = null;
   let pointerTargetX = null;
@@ -288,6 +290,15 @@
     rigReadout.setAttribute("aria-valuetext", `${rpm} RPM`);
     meterFill.style.strokeDasharray = `${fraction * 100} 100`;
     rigNeedle.style.transform = `rotate(${-90 + fraction * 180}deg)`;
+  }
+
+  function renderCountdown() {
+    const secondsRemaining = Math.ceil(Math.max(0, timeRemaining));
+    if (secondsRemaining === displayedTime) return;
+    displayedTime = secondsRemaining;
+    const minutes = Math.floor(secondsRemaining / 60);
+    const seconds = secondsRemaining % 60;
+    timerElement.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   }
 
   function updateFlywheels(delta) {
@@ -494,13 +505,13 @@
     if (!active || !Number.isFinite(delta) || delta < 0) return;
 
     elapsed = Math.min(roundDuration, elapsed + delta);
+    timeRemaining = Math.max(0, roundDuration - elapsed);
     score = Math.floor(elapsed * 10);
     scoreElement.textContent = String(score).padStart(4, "0");
-    const timeLeft = Math.ceil(roundDuration - elapsed);
-    timerElement.textContent = `${String(Math.floor(timeLeft / 60)).padStart(2, "0")}:${String(timeLeft % 60).padStart(2, "0")}`;
+    renderCountdown();
     levelElement.textContent = String(Math.min(3, Math.floor(elapsed / 20) + 1)).padStart(2, "0");
 
-    if (elapsed >= roundDuration) {
+    if (timeRemaining <= 0) {
       completeGame();
       return;
     }
@@ -596,6 +607,8 @@
     keys.clear();
     score = 0;
     elapsed = 0;
+    timeRemaining = roundDuration;
+    displayedTime = null;
     spawnTimer = 0;
     asteroids = [];
     particles = [];
@@ -614,7 +627,7 @@
     pointerTargetX = null;
     scoreElement.textContent = "0000";
     renderTachometer();
-    timerElement.textContent = "01:00";
+    renderCountdown();
     levelElement.textContent = "01";
     active = true;
     overlay.classList.add("is-hidden");
