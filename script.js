@@ -11,24 +11,30 @@
   const rigMeter = document.querySelector(".rig-meter");
   const flywheels = [
     {
-      ratio: 0.72,
+      ratio: 0.84,
+      safeMinRpm: 500,
+      safeMaxRpm: 4200,
       redline: 4800,
       response: 6,
       direction: 1,
       phase: 0,
-      rpm: 0,
+      rpm: 612,
+      name: "WHEEL A",
       rotor: document.getElementById("flywheel-a-rotor"),
       value: document.getElementById("flywheel-a-rpm"),
       meter: document.getElementById("flywheel-a"),
       bar: document.getElementById("flywheel-a-bar")
     },
     {
-      ratio: 0.61,
+      ratio: 0.75,
+      safeMinRpm: 450,
+      safeMaxRpm: 3650,
       redline: 4200,
       response: 7,
       direction: -1,
       phase: 0,
-      rpm: 0,
+      rpm: 518.5,
+      name: "WHEEL B",
       rotor: document.getElementById("flywheel-b-rotor"),
       value: document.getElementById("flywheel-b-rpm"),
       meter: document.getElementById("flywheel-b"),
@@ -40,6 +46,10 @@
   const overlayTitle = document.getElementById("overlay-title");
   const overlayCopy = document.getElementById("overlay-copy");
   const startButton = document.getElementById("start-button");
+  const flywheelPanel = document.querySelector(".flywheel-panel");
+  const flywheelState = document.getElementById("flywheel-state");
+  const flywheelAlert = document.getElementById("flywheel-alert");
+  const flywheelAlertText = document.getElementById("flywheel-alert-text");
 
   if (!context) {
     throw new Error("This browser does not support the canvas game.");
@@ -49,6 +59,7 @@
   const height = canvas.height;
   const roundDuration = 60;
   const maxShaftRpm = 6000;
+  const redlineGracePeriod = 0.65;
   const channelInset = width * 0.285;
   const keys = new Set();
   const snowflakes = Array.from({ length: 115 }, () => ({
@@ -80,6 +91,7 @@
   let lastTime = 0;
   let pointerTargetX = null;
   let dialDragging = false;
+  let redlineDuration = 0;
 
   function drawMountain(points, color, highlight) {
     context.beginPath();
@@ -267,17 +279,49 @@
 
   function updateFlywheels(delta) {
     for (const flywheel of flywheels) {
-      const targetRpm = Math.min(flywheel.redline - 1, rig.shaftRpm * flywheel.ratio);
+      const targetRpm = rig.shaftRpm * flywheel.ratio;
       flywheel.rpm += (targetRpm - flywheel.rpm) * Math.min(1, delta * flywheel.response);
-      flywheel.rpm = Math.max(0, Math.min(flywheel.redline - 1, flywheel.rpm));
+      flywheel.rpm = Math.max(0, flywheel.rpm);
       flywheel.phase = (flywheel.phase + flywheel.direction * flywheel.rpm / flywheel.redline * 300 * delta + 360) % 360;
 
       const rpm = Math.round(flywheel.rpm);
       flywheel.value.textContent = String(rpm).padStart(4, "0");
       flywheel.meter.setAttribute("aria-valuenow", String(rpm));
-      flywheel.bar.style.width = `${rpm / flywheel.redline * 100}%`;
+      flywheel.meter.setAttribute("aria-valuetext", `${rpm} RPM; redline ${flywheel.redline} RPM`);
+      flywheel.bar.style.width = `${Math.min(100, rpm / flywheel.redline * 100)}%`;
       flywheel.rotor.style.transform = `rotate(${flywheel.phase}deg)`;
+      flywheel.meter.classList.toggle("is-warning", rpm < flywheel.safeMinRpm || rpm > flywheel.safeMaxRpm);
+      flywheel.meter.classList.toggle("is-redline", rpm > flywheel.redline);
     }
+    return flywheels.find(flywheel => flywheel.rpm > flywheel.redline) || null;
+  }
+
+  function renderFlywheelSafety(overspeedFlywheel) {
+    const warningFlywheel = overspeedFlywheel || flywheels.find(flywheel =>
+      flywheel.rpm < flywheel.safeMinRpm || flywheel.rpm > flywheel.safeMaxRpm
+    );
+
+    flywheelPanel.classList.toggle("is-redline", Boolean(overspeedFlywheel));
+    flywheelPanel.classList.toggle("is-warning", Boolean(warningFlywheel) && !overspeedFlywheel);
+    flywheelPanel.classList.toggle("has-alert", Boolean(warningFlywheel));
+    flywheelAlert.hidden = !warningFlywheel;
+
+    if (!warningFlywheel) {
+      flywheelState.textContent = "IN SYNC";
+      return;
+    }
+
+    if (overspeedFlywheel) {
+      const secondsUntilTrip = Math.max(0, redlineGracePeriod - redlineDuration).toFixed(1);
+      flywheelState.textContent = "REDLINE";
+      flywheelAlertText.textContent = `${overspeedFlywheel.name} OVER REDLINE · TRIP IN ${secondsUntilTrip}s`;
+      return;
+    }
+
+    flywheelState.textContent = "CAUTION";
+    flywheelAlertText.textContent = warningFlywheel.rpm < warningFlywheel.safeMinRpm
+      ? `${warningFlywheel.name} BELOW SAFE RANGE`
+      : `${warningFlywheel.name} ABOVE SAFE RANGE`;
   }
 
   function setShaftSpeedFromPointer(event) {
@@ -450,7 +494,14 @@
     }
     rig.shaftRpm += (rig.targetShaftRpm - rig.shaftRpm) * Math.min(1, delta * 7);
     renderTachometer();
-    updateFlywheels(delta);
+    const overspeedFlywheel = updateFlywheels(delta);
+    redlineDuration = overspeedFlywheel ? redlineDuration + delta : 0;
+    renderFlywheelSafety(overspeedFlywheel);
+    if (overspeedFlywheel && redlineDuration >= redlineGracePeriod) {
+      addExplosion(rig.x, rig.y);
+      endGame(overspeedFlywheel);
+      return;
+    }
 
     const steeringSpeed = rig.maxSpeed * (0.25 + 0.75 * rig.shaftRpm / maxShaftRpm);
     const minX = channelInset + rig.radius + 4;
@@ -528,14 +579,14 @@
     rig.velocityX = 0;
     rig.shaftRpm = 850;
     rig.targetShaftRpm = 850;
+    redlineDuration = 0;
     for (const flywheel of flywheels) {
-      flywheel.rpm = 0;
+      flywheel.rpm = rig.shaftRpm * flywheel.ratio;
       flywheel.phase = 0;
       flywheel.rotor.style.transform = "rotate(0deg)";
-      flywheel.value.textContent = "0000";
-      flywheel.meter.setAttribute("aria-valuenow", "0");
-      flywheel.bar.style.width = "0%";
     }
+    updateFlywheels(0);
+    renderFlywheelSafety(null);
     pointerTargetX = null;
     scoreElement.textContent = "0000";
     renderTachometer();
@@ -545,11 +596,17 @@
     overlay.classList.add("is-hidden");
   }
 
-  function endGame() {
+  function endGame(overspeedFlywheel = null) {
     active = false;
-    overlayEyebrow.textContent = "ICEFALL IMPACT";
-    overlayTitle.innerHTML = 'Run <span>over.</span>';
-    overlayCopy.textContent = `You scored ${score}. Ready to take on the fjord again?`;
+    if (overspeedFlywheel) {
+      overlayEyebrow.textContent = "FLYWHEEL SAFETY TRIP";
+      overlayTitle.innerHTML = 'Redline <span>breach.</span>';
+      overlayCopy.textContent = `${overspeedFlywheel.name} reached ${Math.round(overspeedFlywheel.rpm)} RPM past its ${overspeedFlywheel.redline} RPM redline.`;
+    } else {
+      overlayEyebrow.textContent = "ICEFALL IMPACT";
+      overlayTitle.innerHTML = 'Run <span>over.</span>';
+      overlayCopy.textContent = `You scored ${score}. Ready to take on the fjord again?`;
+    }
     startButton.innerHTML = 'Play again <span aria-hidden="true">↗</span>';
     overlay.classList.remove("is-hidden");
   }
@@ -611,5 +668,7 @@
 
   draw(0);
   renderTachometer();
+  updateFlywheels(0);
+  renderFlywheelSafety(null);
   requestAnimationFrame(frame);
 })();

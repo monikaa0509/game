@@ -59,7 +59,11 @@
         <div class="flywheel-panel" aria-label="Coupled flywheels">
           <div class="flywheel-heading">
             <span class="rig-status"><span class="rig-status-light"></span>COUPLED DRIVE</span>
-            <span class="sync-state">IN SYNC</span>
+            <span class="sync-state" id="flywheel-state">IN SYNC</span>
+          </div>
+          <div class="flywheel-alert" id="flywheel-alert" role="status" aria-live="off" hidden>
+            <span class="alert-mark" aria-hidden="true">!</span>
+            <span id="flywheel-alert-text"></span>
           </div>
           <div class="flywheel-pair">
             <div class="flywheel-unit" id="flywheel-a" role="meter" aria-label="Flywheel A speed" aria-valuemin="0" aria-valuemax="4800" aria-valuenow="0">
@@ -67,7 +71,7 @@
               <div class="flywheel-info">
                 <span class="flywheel-name">WHEEL A</span>
                 <strong id="flywheel-a-rpm">0000</strong>
-                <small>REDLINE 4800</small>
+                <small>SAFE 500-4200 | RED 4800</small>
                 <span class="flywheel-track"><i id="flywheel-a-bar"></i></span>
               </div>
             </div>
@@ -76,7 +80,7 @@
               <div class="flywheel-info">
                 <span class="flywheel-name">WHEEL B</span>
                 <strong id="flywheel-b-rpm">0000</strong>
-                <small>REDLINE 4200</small>
+                <small>SAFE 450-3650 | RED 4200</small>
                 <span class="flywheel-track"><i id="flywheel-b-bar"></i></span>
               </div>
             </div>
