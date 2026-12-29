@@ -56,6 +56,32 @@
           </div>
           <span class="rig-unit">0 — 6000 RPM</span>
         </div>
+        <div class="flywheel-panel" aria-label="Coupled flywheels">
+          <div class="flywheel-heading">
+            <span class="rig-status"><span class="rig-status-light"></span>COUPLED DRIVE</span>
+            <span class="sync-state">IN SYNC</span>
+          </div>
+          <div class="flywheel-pair">
+            <div class="flywheel-unit" id="flywheel-a" role="meter" aria-label="Flywheel A speed" aria-valuemin="0" aria-valuemax="4800" aria-valuenow="0">
+              <span class="flywheel-rotor" id="flywheel-a-rotor" aria-hidden="true"></span>
+              <div class="flywheel-info">
+                <span class="flywheel-name">WHEEL A</span>
+                <strong id="flywheel-a-rpm">0000</strong>
+                <small>REDLINE 4800</small>
+                <span class="flywheel-track"><i id="flywheel-a-bar"></i></span>
+              </div>
+            </div>
+            <div class="flywheel-unit" id="flywheel-b" role="meter" aria-label="Flywheel B speed" aria-valuemin="0" aria-valuemax="4200" aria-valuenow="0">
+              <span class="flywheel-rotor" id="flywheel-b-rotor" aria-hidden="true"></span>
+              <div class="flywheel-info">
+                <span class="flywheel-name">WHEEL B</span>
+                <strong id="flywheel-b-rpm">0000</strong>
+                <small>REDLINE 4200</small>
+                <span class="flywheel-track"><i id="flywheel-b-bar"></i></span>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="game-overlay" id="overlay">
           <div class="overlay-content">
             <span class="overlay-icon" aria-hidden="true">✦</span>

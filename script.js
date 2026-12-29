@@ -9,6 +9,32 @@
   const meterFill = document.getElementById("meter-fill");
   const rigNeedle = document.getElementById("rig-needle");
   const rigMeter = document.querySelector(".rig-meter");
+  const flywheels = [
+    {
+      ratio: 0.72,
+      redline: 4800,
+      response: 6,
+      direction: 1,
+      phase: 0,
+      rpm: 0,
+      rotor: document.getElementById("flywheel-a-rotor"),
+      value: document.getElementById("flywheel-a-rpm"),
+      meter: document.getElementById("flywheel-a"),
+      bar: document.getElementById("flywheel-a-bar")
+    },
+    {
+      ratio: 0.61,
+      redline: 4200,
+      response: 7,
+      direction: -1,
+      phase: 0,
+      rpm: 0,
+      rotor: document.getElementById("flywheel-b-rotor"),
+      value: document.getElementById("flywheel-b-rpm"),
+      meter: document.getElementById("flywheel-b"),
+      bar: document.getElementById("flywheel-b-bar")
+    }
+  ];
   const overlay = document.getElementById("overlay");
   const overlayEyebrow = document.getElementById("overlay-eyebrow");
   const overlayTitle = document.getElementById("overlay-title");
@@ -239,6 +265,21 @@
     rigNeedle.style.transform = `rotate(${-90 + fraction * 180}deg)`;
   }
 
+  function updateFlywheels(delta) {
+    for (const flywheel of flywheels) {
+      const targetRpm = Math.min(flywheel.redline - 1, rig.shaftRpm * flywheel.ratio);
+      flywheel.rpm += (targetRpm - flywheel.rpm) * Math.min(1, delta * flywheel.response);
+      flywheel.rpm = Math.max(0, Math.min(flywheel.redline - 1, flywheel.rpm));
+      flywheel.phase = (flywheel.phase + flywheel.direction * flywheel.rpm / flywheel.redline * 300 * delta + 360) % 360;
+
+      const rpm = Math.round(flywheel.rpm);
+      flywheel.value.textContent = String(rpm).padStart(4, "0");
+      flywheel.meter.setAttribute("aria-valuenow", String(rpm));
+      flywheel.bar.style.width = `${rpm / flywheel.redline * 100}%`;
+      flywheel.rotor.style.transform = `rotate(${flywheel.phase}deg)`;
+    }
+  }
+
   function setShaftSpeedFromPointer(event) {
     const bounds = rigMeter.getBoundingClientRect();
     const centerX = bounds.left + bounds.width / 2;
@@ -409,6 +450,7 @@
     }
     rig.shaftRpm += (rig.targetShaftRpm - rig.shaftRpm) * Math.min(1, delta * 7);
     renderTachometer();
+    updateFlywheels(delta);
 
     const steeringSpeed = rig.maxSpeed * (0.25 + 0.75 * rig.shaftRpm / maxShaftRpm);
     const minX = channelInset + rig.radius + 4;
@@ -486,6 +528,14 @@
     rig.velocityX = 0;
     rig.shaftRpm = 850;
     rig.targetShaftRpm = 850;
+    for (const flywheel of flywheels) {
+      flywheel.rpm = 0;
+      flywheel.phase = 0;
+      flywheel.rotor.style.transform = "rotate(0deg)";
+      flywheel.value.textContent = "0000";
+      flywheel.meter.setAttribute("aria-valuenow", "0");
+      flywheel.bar.style.width = "0%";
+    }
     pointerTargetX = null;
     scoreElement.textContent = "0000";
     renderTachometer();
