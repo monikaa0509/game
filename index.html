@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090d18">
-  <title>Starfall — A tiny survival game</title>
+  <title>Frostline — Fjord survival game</title>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
@@ -12,18 +12,28 @@
   <main class="game-shell">
     <header class="topbar">
       <a class="wordmark" href="#" aria-label="Starfall home"><span class="wordmark-star">✳</span> STARFALL</a>
-      <span class="topbar-note">A TINY SURVIVAL GAME</span>
+      <span class="topbar-note">FJORD SURVIVAL</span>
     </header>
 
-    <section class="game-panel" aria-label="Starfall game">
+    <section class="game-panel" aria-label="Frostline game">
       <div class="game-heading">
-        <div>
-          <p class="eyebrow">THE COSMIC ARCADE</p>
-          <h1>Keep your <span>orbit.</span></h1>
+        <div class="game-title">
+          <p class="eyebrow">THE FROZEN FRONTIER</p>
+          <h1>Frostline<span>.</span></h1>
         </div>
-        <div class="score-card" aria-live="polite">
-          <span class="score-label">SCORE</span>
-          <strong id="score">0000</strong>
+        <div class="game-hud" aria-label="Game status" aria-live="off">
+          <div class="hud-card">
+            <span class="hud-label">SCORE</span>
+            <strong id="score">0000</strong>
+          </div>
+          <div class="hud-card timer-card">
+            <span class="hud-label">TIME LEFT</span>
+            <strong id="timer">01:00</strong>
+          </div>
+          <div class="hud-card level-card">
+            <span class="hud-label">LEVEL</span>
+            <strong><span id="level">01</span><small> / 03</small></strong>
+          </div>
         </div>
       </div>
 
@@ -36,15 +46,15 @@
             <span class="overlay-icon" aria-hidden="true">✦</span>
             <p class="eyebrow" id="overlay-eyebrow">READY WHEN YOU ARE</p>
             <h2 id="overlay-title">Make it <span>count.</span></h2>
-            <p class="overlay-copy" id="overlay-copy">Dodge the debris. Stay in orbit for as long as you can.</p>
+            <p class="overlay-copy" id="overlay-copy">Dodge the icefall and make it through all three levels.</p>
             <button id="start-button" type="button">Start game <span aria-hidden="true">↗</span></button>
           </div>
         </div>
       </div>
 
       <footer class="game-footer">
-        <p><span class="key">←</span><span class="key">→</span> or <span class="key">A</span><span class="key">D</span> to move</p>
-        <p class="footer-tip"><span class="tip-dot"></span> Don’t let anything touch your ship</p>
+        <p><span class="key">←</span><span class="key">→</span> or <span class="key">A</span><span class="key">D</span> to move <span class="touch-help">· drag on screen</span></p>
+        <p class="footer-tip"><span class="tip-dot"></span> Dodge the falling ice</p>
       </footer>
     </section>
 

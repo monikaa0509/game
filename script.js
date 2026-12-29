@@ -2,6 +2,8 @@
   const canvas = document.getElementById("game");
   const context = canvas.getContext("2d");
   const scoreElement = document.getElementById("score");
+  const timerElement = document.getElementById("timer");
+  const levelElement = document.getElementById("level");
   const overlay = document.getElementById("overlay");
   const overlayEyebrow = document.getElementById("overlay-eyebrow");
   const overlayTitle = document.getElementById("overlay-title");
@@ -14,6 +16,7 @@
 
   const width = canvas.width;
   const height = canvas.height;
+  const roundDuration = 60;
   const keys = new Set();
   const snowflakes = Array.from({ length: 115 }, () => ({
     x: Math.random() * width,
@@ -289,9 +292,17 @@
   function update(delta) {
     if (!active) return;
 
-    elapsed += delta;
+    elapsed = Math.min(roundDuration, elapsed + delta);
     score = Math.floor(elapsed * 10);
     scoreElement.textContent = String(score).padStart(4, "0");
+    const timeLeft = Math.ceil(roundDuration - elapsed);
+    timerElement.textContent = `${String(Math.floor(timeLeft / 60)).padStart(2, "0")}:${String(timeLeft % 60).padStart(2, "0")}`;
+    levelElement.textContent = String(Math.min(3, Math.floor(elapsed / 20) + 1)).padStart(2, "0");
+
+    if (elapsed >= roundDuration) {
+      completeGame();
+      return;
+    }
 
     const movingLeft = keys.has("arrowleft") || keys.has("a");
     const movingRight = keys.has("arrowright") || keys.has("d");
@@ -360,15 +371,26 @@
     particles = [];
     ship.x = width / 2;
     scoreElement.textContent = "0000";
+    timerElement.textContent = "01:00";
+    levelElement.textContent = "01";
     active = true;
     overlay.classList.add("is-hidden");
   }
 
   function endGame() {
     active = false;
-    overlayEyebrow.textContent = "ORBIT INTERRUPTED";
-    overlayTitle.innerHTML = 'You made it <span>' + score + ".</span>";
-    overlayCopy.textContent = "The stars will still be there. Ready for another run?";
+    overlayEyebrow.textContent = "ICEFALL IMPACT";
+    overlayTitle.innerHTML = 'Run <span>over.</span>';
+    overlayCopy.textContent = `You scored ${score}. Ready to take on the fjord again?`;
+    startButton.innerHTML = 'Play again <span aria-hidden="true">↗</span>';
+    overlay.classList.remove("is-hidden");
+  }
+
+  function completeGame() {
+    active = false;
+    overlayEyebrow.textContent = "FJORD CROSSED";
+    overlayTitle.innerHTML = 'Ice <span>cold.</span>';
+    overlayCopy.textContent = `All three levels cleared. Final score: ${score}.`;
     startButton.innerHTML = 'Play again <span aria-hidden="true">↗</span>';
     overlay.classList.remove("is-hidden");
   }
