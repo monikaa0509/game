@@ -8,6 +8,7 @@
   const rigReadout = document.getElementById("rig-readout");
   const meterFill = document.getElementById("meter-fill");
   const rigNeedle = document.getElementById("rig-needle");
+  const rigMeter = document.querySelector(".rig-meter");
   const overlay = document.getElementById("overlay");
   const overlayEyebrow = document.getElementById("overlay-eyebrow");
   const overlayTitle = document.getElementById("overlay-title");
@@ -21,6 +22,7 @@
   const width = canvas.width;
   const height = canvas.height;
   const roundDuration = 60;
+  const maxShaftRpm = 6000;
   const channelInset = width * 0.285;
   const keys = new Set();
   const snowflakes = Array.from({ length: 115 }, () => ({
@@ -40,7 +42,8 @@
     maxSpeed: 390,
     acceleration: 1120,
     friction: 7,
-    speed: 0
+    shaftRpm: 850,
+    targetShaftRpm: 850
   };
   let asteroids = [];
   let particles = [];
@@ -50,6 +53,7 @@
   let spawnTimer = 0;
   let lastTime = 0;
   let pointerTargetX = null;
+  let dialDragging = false;
 
   function drawMountain(points, color, highlight) {
     context.beginPath();
@@ -225,6 +229,25 @@
     context.globalAlpha = 1;
   }
 
+  function renderTachometer() {
+    const rpm = Math.round(rig.shaftRpm);
+    const fraction = rpm / maxShaftRpm;
+    rigSpeedElement.textContent = String(rpm).padStart(4, "0");
+    rigReadout.setAttribute("aria-valuenow", String(rpm));
+    rigReadout.setAttribute("aria-valuetext", `${rpm} RPM`);
+    meterFill.style.strokeDasharray = `${fraction * 100} 100`;
+    rigNeedle.style.transform = `rotate(${-90 + fraction * 180}deg)`;
+  }
+
+  function setShaftSpeedFromPointer(event) {
+    const bounds = rigMeter.getBoundingClientRect();
+    const centerX = bounds.left + bounds.width / 2;
+    const pivotY = bounds.bottom - bounds.height * 0.15;
+    const angle = Math.atan2(event.clientY - pivotY, event.clientX - centerX) * 180 / Math.PI;
+    const fraction = (Math.max(-180, Math.min(0, angle)) + 180) / 180;
+    rig.targetShaftRpm = fraction * maxShaftRpm;
+  }
+
   function drawRig() {
     context.save();
     context.translate(rig.x, rig.y);
@@ -380,22 +403,25 @@
     const movingLeft = keys.has("arrowleft") || keys.has("a");
     const movingRight = keys.has("arrowright") || keys.has("d");
     const direction = Number(movingRight) - Number(movingLeft);
+    const rpmDirection = Number(keys.has("arrowup") || keys.has("w")) - Number(keys.has("arrowdown") || keys.has("s"));
+    if (rpmDirection !== 0) {
+      rig.targetShaftRpm = Math.max(0, Math.min(maxShaftRpm, rig.targetShaftRpm + rpmDirection * 4200 * delta));
+    }
+    rig.shaftRpm += (rig.targetShaftRpm - rig.shaftRpm) * Math.min(1, delta * 7);
+    renderTachometer();
+
+    const steeringSpeed = rig.maxSpeed * (0.25 + 0.75 * rig.shaftRpm / maxShaftRpm);
     const minX = channelInset + rig.radius + 4;
     const maxX = width - channelInset - rig.radius - 4;
     if (pointerTargetX !== null) {
       const targetDistance = pointerTargetX - rig.x;
-      rig.velocityX = Math.abs(targetDistance) < 2 ? 0 : Math.max(-rig.maxSpeed, Math.min(rig.maxSpeed, targetDistance * 6));
+      rig.velocityX = Math.abs(targetDistance) < 2 ? 0 : Math.max(-steeringSpeed, Math.min(steeringSpeed, targetDistance * 6));
     } else if (direction !== 0) {
-      rig.velocityX = Math.max(-rig.maxSpeed, Math.min(rig.maxSpeed, rig.velocityX + direction * rig.acceleration * delta));
+      rig.velocityX = Math.max(-steeringSpeed, Math.min(steeringSpeed, rig.velocityX + direction * rig.acceleration * delta));
     } else {
       rig.velocityX *= Math.exp(-rig.friction * delta);
     }
     rig.x = Math.max(minX, Math.min(maxX, rig.x + rig.velocityX * delta));
-    rig.speed = Math.round(Math.abs(rig.velocityX) / rig.maxSpeed * 90);
-    rigSpeedElement.textContent = String(rig.speed).padStart(2, "0");
-    rigReadout.setAttribute("aria-valuenow", String(rig.speed));
-    meterFill.style.strokeDasharray = `${rig.speed / 90 * 100} 100`;
-    rigNeedle.style.transform = `rotate(${-90 + rig.speed * 2}deg)`;
 
     spawnTimer += delta;
     const spawnEvery = Math.max(0.28, 0.8 - elapsed * 0.006);
@@ -458,13 +484,11 @@
     particles = [];
     rig.x = width / 2;
     rig.velocityX = 0;
-    rig.speed = 0;
+    rig.shaftRpm = 850;
+    rig.targetShaftRpm = 850;
     pointerTargetX = null;
     scoreElement.textContent = "0000";
-    rigSpeedElement.textContent = "00";
-    rigReadout.setAttribute("aria-valuenow", "0");
-    meterFill.style.strokeDasharray = "0 100";
-    rigNeedle.style.transform = "rotate(-90deg)";
+    renderTachometer();
     timerElement.textContent = "01:00";
     levelElement.textContent = "01";
     active = true;
@@ -492,13 +516,40 @@
   startButton.addEventListener("click", startGame);
   window.addEventListener("keydown", event => {
     const key = event.key.toLowerCase();
-    if (["arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+    if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(key)) event.preventDefault();
     if (key === " " && !active) startGame();
     if (["arrowleft", "arrowright", "a", "d"].includes(key)) pointerTargetX = null;
     keys.add(key);
   });
   window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
   window.addEventListener("blur", () => keys.clear());
+
+  rigMeter.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    dialDragging = true;
+    rigMeter.setPointerCapture(event.pointerId);
+    setShaftSpeedFromPointer(event);
+  });
+  rigMeter.addEventListener("pointermove", event => {
+    event.stopPropagation();
+    if (dialDragging) setShaftSpeedFromPointer(event);
+  });
+  rigMeter.addEventListener("pointerup", event => {
+    event.stopPropagation();
+    dialDragging = false;
+  });
+  rigMeter.addEventListener("pointercancel", () => {
+    dialDragging = false;
+  });
+  rigReadout.addEventListener("keydown", event => {
+    const key = event.key.toLowerCase();
+    const step = key === "arrowright" ? 250 : key === "arrowleft" ? -250 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    rig.targetShaftRpm = Math.max(0, Math.min(maxShaftRpm, rig.targetShaftRpm + step));
+  });
 
   canvas.addEventListener("pointermove", event => {
     if (!active) return;
@@ -509,5 +560,6 @@
   });
 
   draw(0);
+  renderTachometer();
   requestAnimationFrame(frame);
 })();

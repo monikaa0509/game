@@ -41,10 +41,10 @@
         <canvas id="game" width="960" height="540" aria-label="Move the fjord rig through the frozen channel and dodge falling ice">
           Your browser does not support HTML canvas.
         </canvas>
-        <div class="rig-readout" id="rig-readout" role="meter" aria-label="Rig speed" aria-valuemin="0" aria-valuemax="90" aria-valuenow="0">
+        <div class="rig-readout" id="rig-readout" role="slider" tabindex="0" aria-label="Shaft speed" aria-valuemin="0" aria-valuemax="6000" aria-valuenow="850" aria-valuetext="850 RPM">
           <div class="rig-readout-top">
-            <span class="rig-status"><span class="rig-status-light"></span>RIG SPEED</span>
-            <strong id="rig-speed">00</strong>
+            <span class="rig-status"><span class="rig-status-light"></span>SHAFT RPM</span>
+            <strong id="rig-speed">0850</strong>
           </div>
           <div class="rig-meter" aria-hidden="true">
             <svg viewBox="0 0 100 58" focusable="false">
@@ -54,21 +54,21 @@
             <span class="rig-needle" id="rig-needle"></span>
             <span class="rig-hub"></span>
           </div>
-          <span class="rig-unit">KM/H</span>
+          <span class="rig-unit">0 — 6000 RPM</span>
         </div>
         <div class="game-overlay" id="overlay">
           <div class="overlay-content">
             <span class="overlay-icon" aria-hidden="true">✦</span>
             <p class="eyebrow" id="overlay-eyebrow">READY WHEN YOU ARE</p>
             <h2 id="overlay-title">Make it <span>count.</span></h2>
-            <p class="overlay-copy" id="overlay-copy">Dodge the icefall and make it through all three levels.</p>
+            <p class="overlay-copy" id="overlay-copy">Steer through the channel, tune your shaft speed, and avoid the icefall.</p>
             <button id="start-button" type="button">Start game <span aria-hidden="true">↗</span></button>
           </div>
         </div>
       </div>
 
       <footer class="game-footer">
-        <p><span class="key">←</span><span class="key">→</span> or <span class="key">A</span><span class="key">D</span> to move <span class="touch-help">· drag on screen</span></p>
+        <p><span class="key">←</span><span class="key">→</span> / <span class="key">A</span><span class="key">D</span> steer <span class="control-separator">·</span> <span class="key">W</span><span class="key">S</span> / drag dial for RPM</p>
         <p class="footer-tip"><span class="tip-dot"></span> Dodge the falling ice</p>
       </footer>
     </section>

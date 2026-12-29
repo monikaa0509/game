@@ -172,8 +172,14 @@ h1 > span,
   background: linear-gradient(145deg, rgba(10, 23, 36, .91), rgba(13, 30, 44, .78));
   box-shadow: inset 0 0 22px rgba(74, 133, 159, .08), 0 8px 22px rgba(0, 0, 0, .18);
   color: #e6f4f8;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: crosshair;
   backdrop-filter: blur(7px);
+}
+
+.rig-readout:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .rig-readout-top {
@@ -217,6 +223,12 @@ h1 > span,
   width: 84px;
   height: 48px;
   margin: 3px auto 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.rig-meter:active {
+  cursor: grabbing;
 }
 
 .rig-meter svg {
@@ -272,7 +284,8 @@ h1 > span,
   right: 12px;
   bottom: 7px;
   color: #718b9b;
-  font-size: 7px;
+  font-size: 6px;
+  letter-spacing: .05em;
 }
 
 canvas {
@@ -489,5 +502,9 @@ canvas {
   .rig-unit {
     right: 9px;
     bottom: 5px;
+  }
+
+  .control-separator {
+    display: none;
   }
 }
