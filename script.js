@@ -15,12 +15,14 @@
   const width = canvas.width;
   const height = canvas.height;
   const keys = new Set();
-  const stars = Array.from({ length: 95 }, () => ({
+  const snowflakes = Array.from({ length: 115 }, () => ({
     x: Math.random() * width,
     y: Math.random() * height,
-    size: Math.random() * 1.5 + 0.4,
+    size: Math.random() * 2 + 0.6,
     alpha: Math.random() * 0.55 + 0.2,
-    drift: Math.random() * 12 + 5
+    drift: Math.random() * 18 + 7,
+    sway: Math.random() * 16 + 5,
+    phase: Math.random() * Math.PI * 2
   }));
   const ship = { x: width / 2, y: height - 67, radius: 16, speed: 390 };
   let asteroids = [];
@@ -31,25 +33,176 @@
   let spawnTimer = 0;
   let lastTime = 0;
 
+  function drawMountain(points, color, highlight) {
+    context.beginPath();
+    points.forEach(([x, y], index) => {
+      if (index === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    });
+    context.lineTo(width, height * 0.62);
+    context.lineTo(0, height * 0.62);
+    context.closePath();
+    context.fillStyle = color;
+    context.fill();
+
+    context.beginPath();
+    points.forEach(([x, y], index) => {
+      if (index === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    });
+    context.strokeStyle = highlight;
+    context.lineWidth = 1.5;
+    context.stroke();
+  }
+
+  function drawIceberg(x, y, scale, shade) {
+    context.save();
+    context.translate(x, y);
+    context.scale(scale, scale);
+    context.fillStyle = shade;
+    context.beginPath();
+    context.moveTo(-44, 13);
+    context.lineTo(-25, -5);
+    context.lineTo(-9, -3);
+    context.lineTo(3, -29);
+    context.lineTo(14, -8);
+    context.lineTo(31, -15);
+    context.lineTo(48, 13);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = "rgba(186, 230, 245, .48)";
+    context.lineWidth = 1;
+    context.stroke();
+    context.beginPath();
+    context.moveTo(-25, -5);
+    context.lineTo(-9, -3);
+    context.lineTo(3, -29);
+    context.lineTo(14, -8);
+    context.lineTo(31, -15);
+    context.strokeStyle = "rgba(226, 247, 255, .48)";
+    context.stroke();
+    context.restore();
+  }
+
   function drawBackground(delta) {
-    context.fillStyle = "#0c1222";
+    const sky = context.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, "#111b2b");
+    sky.addColorStop(0.52, "#14283a");
+    sky.addColorStop(1, "#0b1c2b");
+    context.fillStyle = sky;
     context.fillRect(0, 0, width, height);
 
-    const glow = context.createRadialGradient(width / 2, height * 0.55, 10, width / 2, height * 0.55, width * 0.72);
-    glow.addColorStop(0, "rgba(35, 48, 79, .28)");
-    glow.addColorStop(1, "rgba(12, 18, 34, 0)");
+    const glow = context.createRadialGradient(width / 2, height * 0.35, 8, width / 2, height * 0.35, width * 0.58);
+    glow.addColorStop(0, "rgba(116, 190, 213, .13)");
+    glow.addColorStop(1, "rgba(12, 24, 39, 0)");
     context.fillStyle = glow;
     context.fillRect(0, 0, width, height);
 
-    for (const star of stars) {
-      if (active) star.y += star.drift * delta;
-      if (star.y > height) {
-        star.y = 0;
-        star.x = Math.random() * width;
+    drawMountain(
+      [[0, 229], [86, 102], [143, 168], [242, 69], [322, 190], [407, 132], [483, 207], [575, 116], [660, 190], [751, 81], [829, 172], [907, 110], [960, 194]],
+      "#24374a",
+      "rgba(180, 218, 234, .28)"
+    );
+    drawMountain(
+      [[0, 256], [75, 182], [137, 222], [221, 130], [294, 239], [359, 190], [438, 268], [516, 205], [591, 252], [674, 163], [743, 244], [823, 183], [896, 249], [960, 185]],
+      "#1a2c40",
+      "rgba(143, 192, 213, .24)"
+    );
+
+    const fjord = context.createLinearGradient(0, height * 0.32, 0, height);
+    fjord.addColorStop(0, "rgba(44, 85, 106, .42)");
+    fjord.addColorStop(0.55, "rgba(14, 43, 61, .8)");
+    fjord.addColorStop(1, "rgba(7, 24, 39, .96)");
+    context.fillStyle = fjord;
+    context.fillRect(0, height * 0.31, width, height * 0.69);
+
+    context.strokeStyle = "rgba(150, 210, 230, .11)";
+    context.lineWidth = 1;
+    for (let i = 0; i < 10; i++) {
+      const y = 266 + i * 31;
+      const span = 50 + i * 15;
+      context.beginPath();
+      context.moveTo(width / 2 - span, y);
+      context.quadraticCurveTo(width / 2, y + 7, width / 2 + span, y);
+      context.stroke();
+    }
+
+    const leftBank = context.createLinearGradient(0, 230, 270, height);
+    leftBank.addColorStop(0, "#a9c5d2");
+    leftBank.addColorStop(0.22, "#6c8ba0");
+    leftBank.addColorStop(1, "#263e53");
+    context.fillStyle = leftBank;
+    context.beginPath();
+    context.moveTo(0, 202);
+    context.lineTo(64, 224);
+    context.lineTo(111, 213);
+    context.lineTo(158, 247);
+    context.lineTo(188, 283);
+    context.lineTo(209, 328);
+    context.lineTo(245, 385);
+    context.lineTo(270, height);
+    context.lineTo(0, height);
+    context.closePath();
+    context.fill();
+
+    const rightBank = context.createLinearGradient(width, 230, width - 270, height);
+    rightBank.addColorStop(0, "#a9c5d2");
+    rightBank.addColorStop(0.22, "#6c8ba0");
+    rightBank.addColorStop(1, "#263e53");
+    context.fillStyle = rightBank;
+    context.beginPath();
+    context.moveTo(width, 202);
+    context.lineTo(width - 64, 224);
+    context.lineTo(width - 111, 213);
+    context.lineTo(width - 158, 247);
+    context.lineTo(width - 188, 283);
+    context.lineTo(width - 209, 328);
+    context.lineTo(width - 245, 385);
+    context.lineTo(width - 270, height);
+    context.lineTo(width, height);
+    context.closePath();
+    context.fill();
+
+    context.strokeStyle = "rgba(211, 240, 249, .68)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(0, 202);
+    context.lineTo(64, 224);
+    context.lineTo(111, 213);
+    context.lineTo(158, 247);
+    context.lineTo(188, 283);
+    context.lineTo(209, 328);
+    context.lineTo(245, 385);
+    context.moveTo(width, 202);
+    context.lineTo(width - 64, 224);
+    context.lineTo(width - 111, 213);
+    context.lineTo(width - 158, 247);
+    context.lineTo(width - 188, 283);
+    context.lineTo(width - 209, 328);
+    context.lineTo(width - 245, 385);
+    context.stroke();
+
+    drawIceberg(95, 347, 1.25, "#52758a");
+    drawIceberg(178, 458, 0.76, "#3d6078");
+    drawIceberg(width - 99, 368, 1.12, "#52758a");
+    drawIceberg(width - 176, 487, 0.7, "#3d6078");
+
+    for (const flake of snowflakes) {
+      if (active) {
+        flake.y += flake.drift * delta;
+        flake.x += Math.sin(flake.phase + flake.y * 0.018) * flake.sway * delta;
       }
-      context.globalAlpha = star.alpha;
-      context.fillStyle = "#dce7ff";
-      context.fillRect(star.x, star.y, star.size, star.size);
+      if (flake.y > height) {
+        flake.y = -flake.size;
+        flake.x = Math.random() * width;
+      }
+      if (flake.x < 0) flake.x = width;
+      if (flake.x > width) flake.x = 0;
+      context.globalAlpha = flake.alpha;
+      context.fillStyle = "#dff4ff";
+      context.beginPath();
+      context.arc(flake.x, flake.y, flake.size, 0, Math.PI * 2);
+      context.fill();
     }
     context.globalAlpha = 1;
   }
