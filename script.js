@@ -50,6 +50,7 @@
   const flywheelState = document.getElementById("flywheel-state");
   const flywheelAlert = document.getElementById("flywheel-alert");
   const flywheelAlertText = document.getElementById("flywheel-alert-text");
+  const cleanPassToast = document.getElementById("clean-pass-toast");
 
   if (!context) {
     throw new Error("This browser does not support the canvas game.");
@@ -59,6 +60,10 @@
   const height = canvas.height;
   const roundDuration = 60;
   const maxShaftRpm = 6000;
+  const alignmentMinRpm = 2800;
+  const alignmentMaxRpm = 3600;
+  const cleanPassBonus = 100;
+  const cleanPassDistance = 52;
   const redlineGracePeriod = 0.65;
   const channelInset = width * 0.285;
   const keys = new Set();
@@ -90,6 +95,8 @@
   let elapsed = 0;
   let timeRemaining = roundDuration;
   let displayedTime = null;
+  let cleanPasses = 0;
+  let cleanPassToastRemaining = 0;
   let spawnTimer = 0;
   let lastTime = null;
   let pointerTargetX = null;
@@ -325,7 +332,7 @@
     };
   }
 
-  function renderFlywheelSafety(overspeedFlywheel, alignmentError = 0) {
+  function renderFlywheelSafety(overspeedFlywheel, alignmentError = 0, tachometerAligned = false) {
     const warningFlywheel = overspeedFlywheel || flywheels.find(flywheel =>
       flywheel.rpm < flywheel.safeMinRpm || flywheel.rpm > flywheel.safeMaxRpm
     );
@@ -333,11 +340,12 @@
     flywheelPanel.classList.toggle("is-redline", Boolean(overspeedFlywheel));
     flywheelPanel.classList.toggle("is-warning", Boolean(warningFlywheel) && !overspeedFlywheel);
     flywheelPanel.classList.toggle("is-aligning", !warningFlywheel && alignmentError > 0.12);
+    flywheelPanel.classList.toggle("is-aligned", !warningFlywheel && tachometerAligned);
     flywheelPanel.classList.toggle("has-alert", Boolean(warningFlywheel));
     flywheelAlert.hidden = !warningFlywheel;
 
     if (!warningFlywheel) {
-      flywheelState.textContent = alignmentError > 0.12 ? "ALIGNING" : "IN SYNC";
+      flywheelState.textContent = alignmentError > 0.12 ? "ALIGNING" : tachometerAligned ? "ALIGNED" : "IN SYNC";
       return;
     }
 
@@ -482,7 +490,8 @@
       rotation: Math.random() * Math.PI * 2,
       spin: (Math.random() - 0.5) * 1.5,
       color: Math.random() > 0.5 ? "#78849c" : "#59677f",
-      points: Array.from({ length: pointCount }, () => 0.76 + Math.random() * 0.34)
+      points: Array.from({ length: pointCount }, () => 0.76 + Math.random() * 0.34),
+      passed: false
     });
   }
 
@@ -501,12 +510,28 @@
     }
   }
 
+  function awardCleanPass() {
+    cleanPasses++;
+    score = Math.floor(elapsed * 10) + cleanPasses * cleanPassBonus;
+    scoreElement.textContent = String(score).padStart(4, "0");
+    cleanPassToast.textContent = `CLEAN PASS +${cleanPassBonus}`;
+    cleanPassToast.hidden = false;
+    cleanPassToast.classList.remove("is-visible");
+    void cleanPassToast.offsetWidth;
+    cleanPassToast.classList.add("is-visible");
+    cleanPassToastRemaining = 1.2;
+  }
+
   function update(delta) {
     if (!active || !Number.isFinite(delta) || delta < 0) return;
+    if (cleanPassToastRemaining > 0) {
+      cleanPassToastRemaining = Math.max(0, cleanPassToastRemaining - delta);
+      if (cleanPassToastRemaining === 0) cleanPassToast.hidden = true;
+    }
 
     elapsed = Math.min(roundDuration, elapsed + delta);
     timeRemaining = Math.max(0, roundDuration - elapsed);
-    score = Math.floor(elapsed * 10);
+    score = Math.floor(elapsed * 10) + cleanPasses * cleanPassBonus;
     scoreElement.textContent = String(score).padStart(4, "0");
     renderCountdown();
     levelElement.textContent = String(Math.min(3, Math.floor(elapsed / 20) + 1)).padStart(2, "0");
@@ -528,7 +553,11 @@
     const flywheelStatus = updateFlywheels(delta);
     const overspeedFlywheel = flywheelStatus.overspeedFlywheel;
     redlineDuration = overspeedFlywheel ? redlineDuration + delta : 0;
-    renderFlywheelSafety(overspeedFlywheel, flywheelStatus.alignmentError);
+    const tachometerAligned = rig.shaftRpm >= alignmentMinRpm
+      && rig.shaftRpm <= alignmentMaxRpm
+      && flywheelStatus.alignmentError <= 0.12
+      && flywheels.every(flywheel => flywheel.rpm >= flywheel.safeMinRpm && flywheel.rpm <= flywheel.safeMaxRpm);
+    renderFlywheelSafety(overspeedFlywheel, flywheelStatus.alignmentError, tachometerAligned);
     if (overspeedFlywheel && redlineDuration >= redlineGracePeriod) {
       addExplosion(rig.x, rig.y);
       endGame(overspeedFlywheel);
@@ -556,6 +585,7 @@
     }
 
     for (const asteroid of asteroids) {
+      const previousY = asteroid.y;
       asteroid.x += asteroid.drift * delta;
       asteroid.y += asteroid.speed * delta;
       asteroid.rotation += asteroid.spin * delta;
@@ -565,6 +595,14 @@
         addExplosion(rig.x, rig.y);
         endGame();
         break;
+      }
+      if (!asteroid.passed && previousY < rig.y && asteroid.y >= rig.y) {
+        asteroid.passed = true;
+        const clearance = Math.abs(dx);
+        const collisionRadius = asteroid.radius + rig.radius * 0.78;
+        if (tachometerAligned && clearance > collisionRadius && clearance <= collisionRadius + cleanPassDistance) {
+          awardCleanPass();
+        }
       }
     }
     asteroids = asteroids.filter(asteroid => asteroid.y < height + asteroid.radius);
@@ -609,6 +647,8 @@
     elapsed = 0;
     timeRemaining = roundDuration;
     displayedTime = null;
+    cleanPasses = 0;
+    cleanPassToastRemaining = 0;
     spawnTimer = 0;
     asteroids = [];
     particles = [];
@@ -623,9 +663,11 @@
       flywheel.rotor.style.transform = "rotate(0deg)";
     }
     const flywheelStatus = updateFlywheels(0);
-    renderFlywheelSafety(flywheelStatus.overspeedFlywheel, flywheelStatus.alignmentError);
+    renderFlywheelSafety(flywheelStatus.overspeedFlywheel, flywheelStatus.alignmentError, false);
     pointerTargetX = null;
     scoreElement.textContent = "0000";
+    cleanPassToast.hidden = true;
+    cleanPassToast.classList.remove("is-visible");
     renderTachometer();
     renderCountdown();
     levelElement.textContent = "01";
@@ -728,6 +770,6 @@
   draw();
   renderTachometer();
   const initialFlywheelStatus = updateFlywheels(0);
-  renderFlywheelSafety(initialFlywheelStatus.overspeedFlywheel, initialFlywheelStatus.alignmentError);
+  renderFlywheelSafety(initialFlywheelStatus.overspeedFlywheel, initialFlywheelStatus.alignmentError, false);
   requestAnimationFrame(frame);
 })();

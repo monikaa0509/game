@@ -49,12 +49,13 @@
           <div class="rig-meter" aria-hidden="true">
             <svg viewBox="0 0 100 58" focusable="false">
               <path class="meter-track" d="M 9 50 A 41 41 0 0 1 91 50" pathLength="100"></path>
+              <path class="meter-alignment" d="M 9 50 A 41 41 0 0 1 91 50" pathLength="100"></path>
               <path class="meter-fill" id="meter-fill" d="M 9 50 A 41 41 0 0 1 91 50" pathLength="100"></path>
             </svg>
             <span class="rig-needle" id="rig-needle"></span>
             <span class="rig-hub"></span>
           </div>
-          <span class="rig-unit">0 — 6000 RPM</span>
+          <span class="rig-unit">ALIGN 2800-3600 RPM</span>
         </div>
         <div class="flywheel-panel" aria-label="Coupled flywheels">
           <div class="flywheel-heading">
@@ -86,6 +87,7 @@
             </div>
           </div>
         </div>
+        <div class="clean-pass-toast" id="clean-pass-toast" role="status" aria-live="off" hidden></div>
         <div class="game-overlay" id="overlay">
           <div class="overlay-content">
             <span class="overlay-icon" aria-hidden="true">✦</span>
